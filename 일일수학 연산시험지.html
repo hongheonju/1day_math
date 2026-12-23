@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>연산 시험지 만들기</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: 'Malgun Gothic', sans-serif; margin: 0; padding: 16px; background: #eee; color: #000;
+         display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+  .panel { background: #fff; padding: 14px; border-radius: 8px; width: 300px; }
+  .panel label { display: block; margin-top: 10px; font-weight: bold; }
+  .panel label.chk { display: inline-block; font-weight: normal; margin-right: 8px; }
+  .panel input[type=text], .panel select { width: 100%; padding: 6px; margin-top: 4px; }
+  .range { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+  .range span:first-child { width: 60px; }
+  .range input { width: 100%; min-width: 0; padding: 4px; }
+  button { width: 100%; padding: 10px; margin-top: 10px; font-size: 15px; cursor: pointer; }
+
+  #sheet { width: 210mm; height: 296mm; padding: 12mm; background: #fff; display: flex; flex-direction: column; overflow: hidden; }
+  #title { margin: 0; text-align: center; font-size: 9mm; overflow-wrap: anywhere; }
+  .info { display: flex; justify-content: flex-end; gap: 6mm; margin: 6mm 0 4mm; font-size: 4.5mm; }
+  .info i { display: inline-block; border-bottom: 1px solid #000; margin-left: 2mm; }
+  #problems { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr;
+              grid-auto-flow: column; border-top: 2px solid #000; }
+  .q { position: relative; padding: 4mm; border-bottom: 1px solid #999; font-size: 6mm; }
+  .q.left { border-right: 1px solid #999; }
+  .q.dense { padding: 2mm 3mm; }
+  .q.dense .ans { bottom: 1.5mm; }
+  .q .num { display: inline-flex; align-items: center; justify-content: center; width: 6mm; height: 6mm;
+            margin-right: 3mm; border: 0.3mm solid #000; border-radius: 50%; font-family: Arial, sans-serif;
+            font-size: 4.6mm; font-weight: bold; line-height: 1; letter-spacing: -0.2mm; vertical-align: 0.2mm; }
+  #problems.square .num { border-radius: 1mm; }
+  .q .ans { position: absolute; right: 4mm; bottom: 3mm; font-size: 4mm; }
+  .q .ans i { display: inline-block; width: 32mm; border-bottom: 1px solid #000; margin-left: 2mm; }
+
+  @page { size: A4 portrait; margin: 0; }
+  @media print {
+    body { display: block; padding: 0; background: #fff; }
+    .panel { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="panel">
+  <label>시험지 제목</label>
+  <input type="text" id="titleInput">
+
+  <label>문제 수 (1~30)</label>
+  <input type="number" id="count" min="1" max="30" value="10" onchange="generate()" style="width:100%;padding:6px">
+
+  <label>연산</label>
+  <label class="chk"><input type="checkbox" class="op" value="+" checked> 덧셈</label>
+  <label class="chk"><input type="checkbox" class="op" value="-"> 뺄셈</label>
+  <label class="chk"><input type="checkbox" class="op" value="×"> 곱셈</label>
+  <label class="chk"><input type="checkbox" class="op" value="÷"> 나눗셈</label>
+
+  <label>첫 번째 수</label>
+  <select id="d1"><option value="1">한 자리</option><option value="2" selected>두 자리</option><option value="3">세 자리</option></select>
+  <label>두 번째 이후 수</label>
+  <select id="d2"><option value="1">한 자리</option><option value="2" selected>두 자리</option><option value="3">세 자리</option></select>
+  <label class="chk"><input type="checkbox" id="zero"> 한 자리 수에 0 포함</label>
+  <label>항의 개수 (덧셈·뺄셈)</label>
+  <select id="terms"><option value="2">2개</option><option value="3">3개</option><option value="4">4개</option></select>
+  <label>받아올림·받아내림</label>
+  <select id="carry"><option value="any">상관없음</option><option value="yes">있음</option><option value="no">없음</option></select>
+
+  <label>정답 범위 (비워 두면 제한 없음)</label>
+  <div class="range"><span>덧셈</span><input type="number" id="min+" placeholder="최소">~<input type="number" id="max+" placeholder="최대"></div>
+  <div class="range"><span>뺄셈</span><input type="number" id="min-" placeholder="최소">~<input type="number" id="max-" placeholder="최대"></div>
+  <div class="range"><span>곱셈</span><input type="number" id="min×" placeholder="최소">~<input type="number" id="max×" placeholder="최대"></div>
+
+  <label>나눗셈 나머지</label>
+  <select id="rem"><option value="no">없음</option><option value="yes">있음</option><option value="mix">섞기</option></select>
+
+  <label>문제 번호 모양</label>
+  <select id="shape" onchange="$('problems').className = this.value">
+    <option value="">동그라미</option><option value="square">네모</option>
+  </select>
+
+  <button onclick="generate()">문제 만들기</button>
+  <button onclick="window.print()">인쇄 / PDF 저장</button>
+  <p style="font-size:12px;color:#666">인쇄 창에서 용지 A4 세로, 배율 100%로 설정하세요.</p>
+</div>
+
+<div id="sheet">
+  <h1 id="title"></h1>
+  <div class="info">
+    <span>번호<i style="width:18mm"></i></span>
+    <span>이름<i style="width:38mm"></i></span>
+    <span>날짜<i style="width:38mm"></i></span>
+  </div>
+  <div id="problems"></div>
+</div>
+
+<script>
+/* 기본 제목: 여기를 고치거나 화면의 제목 칸에서 바꾸세요 */
+const DEFAULT_TITLE = '수학 연산 시험';
+const NAMES = { '+': '덧셈', '-': '뺄셈', '×': '곱셈', '÷': '나눗셈' };
+const $ = id => document.getElementById(id);
+
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const rd = d => d === 1 ? rnd($('zero').checked ? 0 : 1, 9) : d === 2 ? rnd(10, 99) : rnd(100, 999);
+
+function carryAdd(a, b) {
+  while (a > 0 || b > 0) {
+    if (a % 10 + b % 10 >= 10) return true;
+    a = Math.floor(a / 10); b = Math.floor(b / 10);
+  }
+  return false;
+}
+function borrowSub(a, b) {
+  while (a > 0 || b > 0) {
+    if (a % 10 < b % 10) return true;
+    a = Math.floor(a / 10); b = Math.floor(b / 10);
+  }
+  return false;
+}
+function inRange(op, v) {
+  const lo = $('min' + op).value, hi = $('max' + op).value;
+  return (lo === '' || v >= +lo) && (hi === '' || v <= +hi);
+}
+
+function makeOne(op) {
+  const d1 = +$('d1').value, d2 = +$('d2').value;
+  if (op === '×') {
+    const a = rd(d1), b = rd(d2);
+    return inRange(op, a * b) ? a + ' × ' + b : null;
+  }
+  if (op === '÷') {
+    const lo = d1 === 1 ? 1 : 10 ** (d1 - 1), hi = 10 ** d1 - 1;
+    const b = Math.max(2, rd(d2));
+    const mode = $('rem').value;
+    if (mode === 'yes' || (mode === 'mix' && rnd(0, 1))) {
+      const a = rnd(lo, hi);
+      return (a > b && a % b !== 0) ? a + ' ÷ ' + b : null;
+    }
+    const qmin = Math.max(2, Math.ceil(lo / b)), qmax = Math.floor(hi / b);
+    return qmin > qmax ? null : (b * rnd(qmin, qmax)) + ' ÷ ' + b;
+  }
+  let run = rd(d1), text = String(run), hasC = false;
+  for (let i = 1; i < +$('terms').value; i++) {
+    const b = rd(d2);
+    if (op === '+') { if (carryAdd(run, b)) hasC = true; run += b; }
+    else { if (run < b) return null; if (borrowSub(run, b)) hasC = true; run -= b; }
+    text += ' ' + op + ' ' + b;
+  }
+  const carry = $('carry').value;
+  if ((carry === 'yes' && !hasC) || (carry === 'no' && hasC)) return null;
+  return inRange(op, run) ? text : null;
+}
+
+function generate() {
+  const COUNT = Math.min(30, Math.max(1, Math.round(+$('count').value) || 10));
+  $('count').value = COUNT;
+  let active = [...document.querySelectorAll('.op:checked')].map(e => e.value);
+  if (!active.length) { alert('연산을 하나 이상 체크해 주세요.'); return; }
+  const set = new Set(), failed = [];
+  while (set.size < COUNT && active.length) {
+    const op = active[set.size % active.length];
+    let found = false;
+    for (let i = 0; i < 200000 && !found; i++) {
+      const t = makeOne(op);
+      if (t && !set.has(t)) { set.add(t); found = true; }
+    }
+    if (!found) { active = active.filter(o => o !== op); failed.push(NAMES[op]); }
+  }
+  if (set.size < COUNT) { alert('조건에 맞는 문제를 ' + COUNT + '개 만들 수 없습니다. 조건을 넓혀 주세요.'); return; }
+  const list = [...set];
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = rnd(0, i); [list[i], list[j]] = [list[j], list[i]];
+  }
+  // 5문제 이하는 한 줄, 그보다 많으면 두 줄. 남는 높이는 똑같이 나눔
+  const cols = COUNT <= 5 ? 1 : 2, rows = Math.ceil(COUNT / cols);
+  $('problems').style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  $('problems').style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+  $('problems').innerHTML = list.map((t, i) =>
+    `<div class="q${cols === 2 && i < rows ? ' left' : ''}${rows > 10 ? ' dense' : ''}">` +
+    `<span class="num">${i + 1}</span>${t} =<span class="ans">답<i></i></span></div>`).join('');
+  if (failed.length) alert(failed.join(', ') + ' 문제가 부족해 다른 연산으로 채웠습니다.');
+}
+
+function setTitle(v) {
+  $('title').textContent = v;
+  try { localStorage.setItem('worksheet_title', v); } catch (e) {}
+}
+let saved = null;
+try { saved = localStorage.getItem('worksheet_title'); } catch (e) {}
+$('titleInput').value = saved ?? DEFAULT_TITLE;
+$('title').textContent = $('titleInput').value;
+$('titleInput').oninput = e => setTitle(e.target.value);
+generate();
+</script>
+</body>
+</html>
